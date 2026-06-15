@@ -1,0 +1,32 @@
+{
+  "intern_identifier": "muhammedct837",
+  "intern_name": "Muhammed Sinan",
+  "intern_email": "muhammedct837@gmail.com",
+  "project_code": "1A",
+  "project_title": "Autonomous Financial Research Agent with Multi-Source Synthesis",
+  "submission_type": "github",
+  "submission_date": "2026-05-31T00:00:00Z",
+  "tech_stack": [
+    "Python",
+    "Plan-and-Execute Agent",
+    "OpenAI API",
+    "Local fallback",
+    "Local vector memory",
+    "SEC document ingestion",
+    "Financial Modeling Prep API",
+    "Alpha Vantage API"
+  ],
+  "duration_days": 15,
+  "github_repo_url": "https://github.com/ZethetaIntern/Project1A-MuhammedSinan-AutonomousFinancialResearchAgent",
+  "assessment_criteria": {
+    "architecture_design": true,
+    "tool_orchestration": true,
+    "memory_system": true,
+    "error_handling": true,
+    "evaluation_framework": true,
+    "research_output_quality": true,
+    "code_quality": true,
+    "documentation": true
+  }
+}
+
