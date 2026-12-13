@@ -16,5 +16,5 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements-dashboard.txt pytest
-      - run: python -m pytest -q
-      - run: python -m agent.core "Review BITW" 
+      - run: python -m pytest -q tests
+      - run: python -m agent.core "Review BITW"
