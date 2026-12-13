@@ -139,7 +139,7 @@ class AutonomousResearchAgent:
             "Research Basis": query,
             "Tool Trace": summary["summary"],
         }
-        report = self.registry.execute("report_generator", {"sections": sections, "sources": sources})["report_markdown"]
+        report = self.registry.execute("report_generator", {"title": "Autonomous Financial Research Report", "sections": sections, "sources": sources})["report_markdown"]
         if sources:
             self.registry.execute("vector_db_store", {"text": report, "metadata": {"query": query}})
         return dict(query=query, analysis=analysis, observations=observations, report=report,
