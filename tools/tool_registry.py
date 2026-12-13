@@ -34,22 +34,21 @@ class ToolRegistry:
     def execute(self, name: str, args: Dict[str, Any]) -> Dict[str, Any]:
         tool = self.get(name)
         self._validate(tool, args)
-        try:
-            result = tool.handler(args)
-            result.setdefault("tool", name)
-            result.setdefault("ok", True)
-            return result
-        except Exception as exc:
-            for fallback in tool.fallbacks:
-                try:
-                    result = self.get(fallback).handler(args)
-                    result.setdefault("tool", fallback)
-                    result["fallback_for"] = name
-                    result.setdefault("ok", True)
+        failures = []
+        for candidate in [name, *tool.fallbacks]:
+            try:
+                current = self.get(candidate)
+                self._validate(current, args)
+                result = current.handler(args)
+                result.setdefault("tool", candidate)
+                if result.setdefault("ok", True):
+                    if candidate != name:
+                        result.update(fallback_for=name, failures=failures)
                     return result
-                except Exception:
-                    continue
-            return {"tool": name, "ok": False, "error": str(exc)}
+                failures.append(str(result.get("error") or candidate))
+            except Exception as exc:
+                failures.append(f"{candidate}: {type(exc).__name__}")
+        return {"tool": name, "ok": False, "error": " / ".join(failures)}
 
     @staticmethod
     def _validate(tool: ToolDefinition, args: Dict[str, Any]) -> None:

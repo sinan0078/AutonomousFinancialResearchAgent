@@ -1,4 +1,4 @@
-from __future__ import annotations
+import re
 
 from pathlib import Path
 from typing import Any
@@ -23,18 +23,19 @@ def sec_filing_search(args: dict[str, Any]) -> dict[str, Any]:
     docs_dir = Path(settings.sec_docs_path)
     matches: list[dict[str, str]] = []
 
-    if docs_dir.exists() and ticker:
-        for path in docs_dir.glob("*.docx") if docs_dir.exists() else []:
-            text = _read_docx(path)
-            if ticker in path.name.upper() or ticker in text.upper()[:5000]:
-                matches.append({"source": str(path), "filing_type": filing_type, "text": text[:20000]})
+    for path in sorted(docs_dir.glob("*.docx")):
+        name = path.stem.upper()
+        if not ticker or name.split("_")[0] != ticker:
+            continue
+        form = re.search(r"(?:^|_)10-?([KQ])(?:_|$)", name)
+        actual = f"10-{form[1]}" if form else "unknown"
+        if filing_type and actual.replace("-", "") != filing_type.replace("-", ""):
+            continue
+        text = _read_docx(path)
+        if text.strip():
+            matches.append({"source": path.name, "filing_type": actual, "text": text[:20000]})
 
-    if docs_dir.exists() and not matches and filing_type:
-        normalized_type = filing_type.replace("-", "")
-        for path in docs_dir.glob("*.docx"):
-            name = path.name.upper().replace("-", "")
-            if normalized_type in name:
-                text = _read_docx(path)
-                matches.append({"source": str(path), "filing_type": filing_type or "local_docx", "text": text[:20000]})
-
-    return {"ok": True, "ticker": ticker, "filings": matches, "source_type": "local_sec_docx"}
+    result = {"ok": bool(matches), "ticker": ticker, "filings": matches, "source_type": "local_sec_docx"}
+    if not matches:
+        result["error"] = f"No matching local filing for {ticker} {filing_type}".strip()
+    return result

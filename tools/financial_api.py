@@ -20,9 +20,29 @@ def fmp_financial_data(args: dict[str, Any]) -> dict[str, Any]:
     if not settings.fmp_api_key:
         return {"ok": False, "error": "FMP_API_KEY is not configured", "ticker": symbol}
     endpoint = args.get("endpoint", "profile")
-    safe_endpoint = urllib.parse.quote(str(endpoint).strip("/"))
-    url = f"https://financialmodelingprep.com/api/v3/{safe_endpoint}/{symbol}?apikey={settings.fmp_api_key}"
-    return {"ok": True, "ticker": symbol, "provider": "fmp", "data": _get_json(url)}
+    params = {"symbol": symbol, "apikey": settings.fmp_api_key}
+    if endpoint == "earning-call-transcript":
+        params.update(year=args["year"], quarter=args["quarter"])
+    elif endpoint == "income-statement":
+        params.update(period="annual", limit=2)
+    url = f"https://financialmodelingprep.com/stable/{endpoint}?" + urllib.parse.urlencode(params)
+    return _response("fmp", symbol, url)
+
+
+def _response(provider, symbol, url):
+    try:
+        data = _get_json(url)
+    except (OSError, ValueError):
+        data = None
+    rows = data if isinstance(data, list) else [data]
+    if not rows or any(
+        not isinstance(row, dict) or not row or
+        {"Note", "Information", "Error Message", "error"}.intersection(row) or
+        str(row.get("symbol") or row.get("Symbol") or "").upper() != symbol
+        for row in rows
+    ):
+        return {"ok": False, "ticker": symbol, "error": f"{provider}: no valid records for {symbol}"}
+    return {"ok": True, "ticker": symbol, "provider": provider, "data": data}
 
 
 def alpha_vantage_data(args: dict[str, Any]) -> dict[str, Any]:
@@ -36,5 +56,4 @@ def alpha_vantage_data(args: dict[str, Any]) -> dict[str, Any]:
         "symbol": symbol,
         "apikey": settings.alpha_vantage_api_key,
     })
-    return {"ok": True, "ticker": symbol, "provider": "alpha_vantage", "data": _get_json(f"https://www.alphavantage.co/query?{query}")}
-
+    return _response("alpha_vantage", symbol, f"https://www.alphavantage.co/query?{query}")

@@ -9,7 +9,7 @@ def generate_with_openai_or_local(prompt: str) -> dict[str, str | bool]:
         try:
             from openai import OpenAI
 
-            client = OpenAI(api_key=settings.openai_api_key)
+            client = OpenAI(api_key=settings.openai_api_key, timeout=30, max_retries=1)
             response = client.chat.completions.create(
                 model=settings.agent_model,
                 messages=[
@@ -27,7 +27,7 @@ def generate_with_openai_or_local(prompt: str) -> dict[str, str | bool]:
 def _local_response(prompt: str, error: str | None = None) -> str:
     prefix = "Local fallback narrative generated without an LLM API call."
     if error:
-        prefix += f" OpenAI call failed: {error}."
+        prefix += " OpenAI unavailable."
     evidence = prompt[:1800].strip()
     return f"{prefix}\n\nKey evidence supplied to the agent:\n\n{evidence}"
 
