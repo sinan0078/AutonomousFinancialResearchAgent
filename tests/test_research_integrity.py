@@ -62,7 +62,7 @@ class ResearchIntegrity(unittest.TestCase):
         doc = Document()
         doc.add_paragraph("Risk factors include volatility.")
         doc.save(self.root / "BITW_10Q.docx")
-        app = AppTest.from_file("dashboard.py", default_timeout=30).run()
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard.py"), default_timeout=30).run()
         app.button[0].click().run()
         self.assertFalse(app.exception)
         self.assertEqual(app.metric[0].value, "1")
