@@ -51,3 +51,21 @@ def vector_db_store(args: dict[str, Any]) -> dict[str, Any]:
 def vector_db_search(args: dict[str, Any]) -> dict[str, Any]:
     return LocalVectorStore().search(str(args.get("query", "")), int(args.get("limit", 5)))
 
+
+
+class RequestVectorStore:
+    """Ephemeral memory isolated to one agent instance; never touches disk."""
+
+    def __init__(self) -> None:
+        self.items: list[dict[str, Any]] = []
+
+    def store(self, args: dict[str, Any]) -> dict[str, Any]:
+        item = {"text": str(args.get("text", "")), "metadata": args.get("metadata", {})}
+        self.items.append(item)
+        return {"ok": True, "stored": True, "metadata": item["metadata"], "persistent": False}
+
+    def search(self, args: dict[str, Any]) -> dict[str, Any]:
+        query = _tokens(str(args.get("query", "")))
+        scored = [(len(query & _tokens(item["text"])), item) for item in self.items]
+        scored.sort(key=lambda pair: pair[0], reverse=True)
+        return {"ok": True, "matches": [item for score, item in scored if score][:int(args.get("limit", 5))], "persistent": False}
