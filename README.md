@@ -1,60 +1,96 @@
 # Autonomous Financial Research Agent
 
-Project 1A submission scaffold for Muhammed Sinan.
+An evidence-first financial research prototype by Muhammed Sinan CT. The agent analyzes queries, selects tools, reads bundled SEC filings, obtains financial provider data when configured, synthesizes evidence, and produces a downloadable Markdown report.
 
-This repository builds an autonomous financial research agent for US stocks and crypto ETFs such as BITW. The agent uses OpenAI for reasoning when available, local deterministic fallbacks when API access is unavailable, a local vector-memory abstraction, SEC document ingestion, FMP as the primary financial data API, and Alpha Vantage as a fallback.
+## Run locally
 
-## Quick Start
-
-1. Create a virtual environment.
-2. Install dependencies:
+Python 3.12 is used for the deployment and local development.
 
 ```bash
-pip install -r requirements.txt
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp .env.example .env
+uvicorn app:app --reload
 ```
 
-3. Copy `.env.example` to `.env` and add your keys:
+Open http://localhost:8000 for the dashboard or http://localhost:8000/docs for interactive API docs. The offline demo works without any API keys and never calls external providers.
 
-```env
-OPENAI_API_KEY=...
-FMP_API_KEY=...
-ALPHA_VANTAGE_API_KEY=...
-```
-
-4. Run a sample research query:
+The original CLI is still supported:
 
 ```bash
-python -m agent.core "Create a comprehensive profile of Microsoft Corporation."
+python -m agent.core "Summarize BITW's SEC filing and key risk disclosures."
 ```
 
-5. Run tests:
+## Deploy to Vercel
+
+1. From the Vercel dashboard, import `sinan0078/AutonomousFinancialResearchAgent` (use this change branch as a preview before merging).
+2. Select the **FastAPI** framework preset and repository root. Leave install/build/output settings at their framework defaults; `app.py` is the ASGI entrypoint.
+3. Deploy the preview. No provider credentials are required for the offline demo.
+4. Verify `/`, `/api/health`, `/docs`, and a demo research request. Confirm the BITW report includes the bundled 10-Q.
+5. For optional live research, configure the following variables in Vercel **Settings → Environment Variables**, targeting Preview first, and redeploy. Keep secrets server-side.
+
+| Variable | Purpose |
+|---|---|
+| `RESEARCH_API_TOKEN` | Required access token for paid/live provider calls. Set a long random secret (e.g. `openssl rand -hex 32`). Live mode is disabled without it. |
+| `OPENAI_API_KEY` | Optional narrative generation using OpenAI |
+| `FMP_API_KEY` | Optional Financial Modeling Prep profile/financial statements |
+| `ALPHA_VANTAGE_API_KEY` | Optional fallback data |
+| `AGENT_MODEL` | Optional OpenAI model (default `gpt-4o-mini`) |
+
+Do **not** add these secrets to Git or client-side environment variables. The access token is entered in the dashboard form only to authenticate live calls; it is not saved by the app. For a multi-user production service, replace this shared token with user-level auth, persistent storage and rate limits; configure provider budgets and monitor usage.
+
+### API smoke test
 
 ```bash
-python -m unittest discover tests
+curl -fsS https://YOUR-PREVIEW.vercel.app/api/health
+curl -fsS https://YOUR-PREVIEW.vercel.app/api/research \
+    -H 'Content-Type: application/json' \
+    -d '{"query":"Summarize BITW SEC filing","mode":"demo"}'
 ```
 
-## Architecture
+For live mode, use `"mode":"live"` and send an `Authorization: Bearer YOUR_RESEARCH_API_TOKEN` header. Live mode requires at least one configured provider, and missing provider data is surfaced as limitations instead of fabricated results.
 
-The agent follows a Plan-and-Execute pattern:
+## Architecture and Vercel constraints
 
-1. Analyze the query.
-2. Create a research plan.
-3. Select tools from the registry.
-4. Execute tools with validation, retries, and fallbacks.
-5. Store important observations in memory.
-6. Synthesize findings using source reliability rules.
-7. Generate a cited markdown report.
+```
+Browser / API client
+        │
+FastAPI entrypoint (app.py)
+        │
+Request-scoped research agent
+        ├── Tool registry → SEC documents / FMP / Alpha Vantage
+        ├── In-memory vector and episodic memory (request-local)
+        └── Synthesis → OpenAI or deterministic fallback
+        │
+JSON response + Markdown report
+```
 
-## Included SEC Data
+- Runtime files (browser assets and SEC documents) are explicitly bundled. The deployed app never writes to the read-only project filesystem.
+- Each web request gets a separate agent and memory instance. The CLI retains its original file-backed memory behavior; no durable cross-request memory is claimed.
+- The function uses a 300-second maximum duration with Fluid Compute. Financial API requests use bounded reads and timeouts; OpenAI uses a 30-second timeout with no automatic retries.
+- The web dashboard uses standard HTML/CSS/JS and same-origin API routes, so no additional frontend build or CORS configuration is needed.
+- All results are evidence-limited, for education/research only, not financial advice.
 
-The repository includes locally copied SEC filing documents:
+## Data sources and limitations
+
+The demo reads historical bundled filings:
 
 - `data/sec_filings/BITW_2026_Q1_10Q.docx`
 - `data/sec_filings/SECTOR10_10K.docx`
 
-These are used by the local SEC document ingestion tool. Live SEC EDGAR retrieval can be added later through the same `sec_filing_search` interface.
+Live SEC EDGAR retrieval, live web/news search, and automatic earnings-period discovery are **not implemented** in this prototype. News sentiment is a simple text-based heuristic, not sentiment measured from actual live news. Live market-provider availability and entitlements vary; verify with actual credentials before promoting a deployment. The project does not make investment predictions or place trades.
+
+## Verify
+
+```bash
+python -m pip install 'httpx>=0.28,<1'
+python -m unittest discover tests -v
+python -m compileall -q app.py agent config memory synthesis tools
+```
+
+Tests exercise the original agent, memory, tools and synthesis plus health, static assets, demo isolation, authentication, input validation, and mocked upstream provider calls. A live Vercel preview build and real provider integration require separate verification.
 
 ## AI Assistance Disclosure
 
-AI assistance was used to scaffold and implement the initial project structure, agent orchestration, API wrappers, memory abstractions, synthesis logic, tests, and documentation. All generated code should be reviewed and validated before final submission.
-
+AI assistance was used to scaffold and implement the initial project structure, agent orchestration, API wrappers, memory abstractions, synthesis logic, tests, documentation and Vercel deployment adapter. Review the changes and validate provider responses before final deployment.

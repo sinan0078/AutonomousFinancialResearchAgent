@@ -6,3 +6,10 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 *.log
+.venv/
+.vercel/
+.env.*
+!.env.example
+*.egg-info/
+dist/
+build/

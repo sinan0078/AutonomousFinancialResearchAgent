@@ -8,7 +8,7 @@ from agent.fallback_chains import FALLBACK_CHAINS
 from agent.parser import infer_ticker
 from agent.query_analyzer import analyze_query
 from memory.episodic import EpisodicMemory
-from memory.vector_store import vector_db_search, vector_db_store
+from memory.vector_store import RequestVectorStore, vector_db_search, vector_db_store
 from synthesis.engine import SynthesisEngine
 from tools.calculator import calculation_engine
 from tools.company_profile import company_profile
@@ -24,8 +24,9 @@ from tools.tool_registry import ToolDefinition, ToolRegistry
 from tools.web_search import web_search
 
 
-def build_registry() -> ToolRegistry:
+def build_registry(*, persistent_memory: bool = True) -> ToolRegistry:
     registry = ToolRegistry()
+    memory = None if persistent_memory else RequestVectorStore()
     schemas = {
         "ticker": {"required": ["ticker"]},
         "query": {"required": ["query"]},
@@ -46,16 +47,16 @@ def build_registry() -> ToolRegistry:
     registry.register(ToolDefinition("calculation_engine", "Run financial calculations.", schemas["calc"], calculation_engine))
     registry.register(ToolDefinition("fact_checker", "Verify a claim against supplied sources.", schemas["claim"], fact_checker))
     registry.register(ToolDefinition("report_generator", "Generate markdown research report.", schemas["report"], report_generator))
-    registry.register(ToolDefinition("vector_db_search", "Search long-term local memory.", schemas["query"], vector_db_search))
-    registry.register(ToolDefinition("vector_db_store", "Store text in long-term local memory.", schemas["memory_store"], vector_db_store))
+    registry.register(ToolDefinition("vector_db_search", "Search long-term local memory.", schemas["query"], vector_db_search if memory is None else memory.search))
+    registry.register(ToolDefinition("vector_db_store", "Store text in long-term local memory.", schemas["memory_store"], vector_db_store if memory is None else memory.store))
     return registry
 
 
 class AutonomousResearchAgent:
-    def __init__(self) -> None:
-        self.registry = build_registry()
+    def __init__(self, *, persistent_memory: bool = True) -> None:
+        self.registry = build_registry(persistent_memory=persistent_memory)
         self.synthesis = SynthesisEngine()
-        self.episodes = EpisodicMemory()
+        self.episodes = EpisodicMemory(persistent=persistent_memory)
 
     def plan(self, query: str) -> list[tuple[str, dict[str, Any]]]:
         analysis = analyze_query(query)
@@ -66,13 +67,13 @@ class AutonomousResearchAgent:
         if ticker:
             plan.extend([
                 ("company_profile", {"ticker": ticker}),
-                ("financial_data_api", {"ticker": ticker}),
-                ("sec_filing_search", {"ticker": ticker, "filing_type": "10-K"}),
+                ("financial_data_api", {"ticker": ticker, "function": "INCOME_STATEMENT"}),
+                ("sec_filing_search", {"ticker": ticker}),
             ])
-        if "earnings" in query.lower():
+        if ticker and "earnings" in query.lower():
             plan.append(("earnings_transcript", {"ticker": ticker}))
-        if "compare" in query.lower():
-            plan.append(("peer_comparison", {"ticker": ticker or "MSFT", "peers": ["AMZN", "GOOGL"]}))
+        if ticker and "compare" in query.lower():
+            plan.append(("peer_comparison", {"ticker": ticker, "peers": ["AMZN", "GOOGL"]}))
         plan.append(("news_sentiment", {"query": query}))
         return plan
 
@@ -98,7 +99,7 @@ class AutonomousResearchAgent:
             "Tool Trace": synthesized["summary"],
             "Evidence Collected": evidence or "No evidence collected.",
             "Research Basis": f"Query analyzed as {analysis}.",
-            "Limitations": "\n".join(synthesized["limitations"]) if synthesized["limitations"] else "No critical limitations recorded.",
+            "Limitations": "\n".join([*synthesized["limitations"], "Local SEC documents are historical snapshots; web search and news sentiment are prototype tools, not live news feeds. Research output is not investment advice.", f"Narrative provider: {narrative['provider']}."]),
         }
         report = self.registry.execute("report_generator", {
             "title": "Autonomous Financial Research Report",
@@ -106,7 +107,7 @@ class AutonomousResearchAgent:
             "sources": [str(obs.get("source") or obs.get("tool")) for obs in observations],
         })
         self.registry.execute("vector_db_store", {"text": report.get("report_markdown", ""), "metadata": {"query": query}})
-        return {"query": query, "analysis": analysis, "observations": observations, "report": report.get("report_markdown", "")}
+        return {"query": query, "analysis": analysis, "observations": observations, "report": report.get("report_markdown", ""), "narrative_provider": narrative["provider"]}
 
     @staticmethod
     def _evidence_brief(observations: list[dict[str, Any]]) -> str:
@@ -117,12 +118,12 @@ class AutonomousResearchAgent:
             if obs.get("filings"):
                 for filing in obs["filings"][:2]:
                     text = str(filing.get("text", "")).replace("\n", " ")
-                    lines.append(f"SEC filing {filing.get('source')}: {text[:1200]}")
+                    lines.append(f"SEC filing {filing.get('source')} ({filing.get('filing_type')}): {text[:1200]}")
             data = obs.get("data")
             if data:
                 lines.append(f"{obs.get('provider', obs.get('tool'))} data preview: {str(data)[:1200]}")
             if obs.get("sentiment"):
-                lines.append(f"Sentiment: {obs['sentiment']} with score {obs.get('score')}")
+                lines.append(f"Query-text sentiment (not market news): {obs['sentiment']} with score {obs.get('score')}")
         return "\n\n".join(lines)
 
 

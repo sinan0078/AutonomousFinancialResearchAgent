@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Evidence-first autonomous financial research prototype">
+<title>AFRA — Financial research</title>
+<link rel="stylesheet" href="/assets/app.css">
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<header class="top"><a class="brand" href="/"><span class="mark" aria-hidden="true">A.</span> AFRA</a><nav><a href="/docs">API documentation ↗</a><span id="status" class="status">Checking service…</span></nav></header>
+<main>
+<section class="intro"><p class="eyebrow">AUTONOMOUS FINANCIAL RESEARCH AGENT</p><h1>Research with evidence.</h1><p>Run the research pipeline, inspect tool results, and export a report. Local filings are historical snapshots, not real-time market data.</p></section>
+<div class="workspace">
+<section class="panel query-panel">
+<div class="section-heading"><h2>New research</h2><span class="chip">Prototype</span></div>
+<form id="research-form">
+<label for="query">Research question</label>
+<textarea id="query" name="query" required maxlength="1000" rows="5" placeholder="Assess the financial risks disclosed by BITW.">Summarize BITW's SEC filing and key risk disclosures.</textarea>
+<div class="examples"><button type="button" data-query="Summarize BITW's SEC filing and key risk disclosures.">BITW filing</button><button type="button" data-query="Create a comprehensive profile of Microsoft Corporation.">Microsoft profile</button><button type="button" data-query="Summarize the financial risks of Sector 10.">Sector 10</button></div>
+<label for="mode">Research mode</label>
+<select id="mode"><option value="demo">Offline demo · no external API calls</option><option value="live">Live research · token required</option></select>
+<div id="token-section" hidden><label for="token">Research access token</label><input id="token" type="password" autocomplete="off" placeholder="Enter your deployment access token"></div>
+<button id="run" type="submit" class="primary">Run research <span aria-hidden="true">→</span></button>
+<p class="helper">Demo uses bundled filings and deterministic fallback text. Live mode uses configured data and LLM providers. The app does not store conversations.</p>
+</form>
+</section>
+<section class="panel results-panel" aria-labelledby="results-title">
+<div class="section-heading"><h2 id="results-title">Research report</h2><button type="button" id="download" disabled>Download .md</button></div>
+<p id="message" role="status" aria-live="polite" class="message">Run a query to see the generated report and evidence trail.</p>
+<div id="output" hidden>
+<div class="metrics"><div><span class="metric-label">Tools succeeded</span><strong id="success">–</strong></div><div><span class="metric-label">Tools failed</span><strong id="failed">–</strong></div><div><span class="metric-label">Narrative</span><strong id="provider">–</strong></div></div>
+<details><summary>Tool trace <span id="tool-count"></span></summary><ul id="tools"></ul></details>
+<pre id="report"></pre>
+</div>
+</section>
+</div>
+<footer>Built by Muhammed Sinan CT. For research and education only; not investment advice. <a href="https://github.com/sinan0078/AutonomousFinancialResearchAgent">Source code ↗</a></footer>
+</main>
+</body>
+</html>
